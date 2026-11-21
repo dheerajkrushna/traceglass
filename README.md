@@ -23,7 +23,7 @@ Live protection also detects and contains high-confidence browser actions while 
 
 ## Current scope
 
-Traceglass v1.1 intentionally works only on local development websites. It is a fast browser-side review, not a complete penetration test, source-code scanner, dependency audit, or guarantee that a website is secure. Use it only on websites you own or have permission to assess.
+Traceglass audits only local development websites. Its connection bridge also supports the official hosted Traceglass dashboard so locally stored findings can be displayed there. It is a fast browser-side review, not a complete penetration test, source-code scanner, dependency audit, or guarantee that a website is secure. Use it only on websites you own or have permission to assess.
 
 ## Run Traceglass
 

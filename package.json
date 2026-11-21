@@ -1,6 +1,6 @@
 {
   "name": "traceglass",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -12,7 +12,7 @@
     "build": "vite build",
     "start": "node scripts/traceglass.mjs --production",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern .codex-finalizer"
   },
   "dependencies": {
     "next": "16.4.6",
