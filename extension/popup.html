@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Traceglass</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="identity"><img src="traceglass-mark.png" alt=""><strong>TRACEGLASS</strong></div>
+    <div class="live"><i></i>LOCAL-ONLY</div>
+  </header>
+  <main>
+    <section class="scope">
+      <p>WEBSITE SECURITY CHECK</p>
+      <strong id="site">Finding this tab...</strong>
+      <small id="scope">Open a localhost website you own.</small>
+    </section>
+
+    <button class="scan" id="scan" disabled>
+      <span><b id="scan-label">Audit this page</b><small>Safe, non-destructive checks</small></span>
+      <em>&rarr;</em>
+    </button>
+
+    <section class="result" aria-live="polite">
+      <div class="result-head"><p>LATEST AUDIT</p><code id="duration">--</code></div>
+      <div class="status-line"><h1 id="state">Ready</h1><span id="count">00</span></div>
+      <small id="result-copy">Run an audit to find browser-side security gaps and exact fixes.</small>
+    </section>
+
+    <section class="metrics">
+      <div><span>High risk</span><b id="high">0</b></div>
+      <div><span>Review</span><b id="review">0</b></div>
+      <div><span>Checks</span><b id="checks">0</b></div>
+    </section>
+
+    <section class="privacy"><b>No page data uploaded.</b><span>Secrets and form values are never stored.</span></section>
+
+    <button class="secondary" id="open">Open findings <span>&nearr;</span></button>
+    <div class="footer-actions"><button id="lab">Test bench</button><button id="clear">Clear audits</button></div>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

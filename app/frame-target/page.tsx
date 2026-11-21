@@ -1,0 +1,1 @@
+export default function FrameTarget(){return <main className="frame-target"><p className="eyebrow">SYNTHETIC ACCOUNT</p><h1>Payment profile</h1><p>This controlled page represents content that should not appear inside an unexpected frame.</p><code>account: DEMO-1042</code></main>}

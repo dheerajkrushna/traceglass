@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import{readFile}from"node:fs/promises";
+import{execFile}from"node:child_process";
+import{fileURLToPath}from"node:url";
+import{promisify}from"node:util";
+import test from"node:test";
+const root=new URL("../",import.meta.url);
+const execFileAsync=promisify(execFile);
+test("extension scripts parse as JavaScript",async()=>{for(const file of["background.js","content.js","page-monitor.js","popup.js"])await execFileAsync(process.execPath,["--check",fileURLToPath(new URL(`extension/${file}`,root))])});
+test("extension stays restricted to localhost and includes both execution worlds",async()=>{const manifest=JSON.parse(await readFile(new URL("extension/manifest.json",root),"utf8"));assert.deepEqual(manifest.host_permissions,["http://localhost/*","http://127.0.0.1/*"]);assert.equal(manifest.content_scripts.length,2);assert.equal(manifest.content_scripts[0].world,"MAIN");assert.equal(manifest.content_scripts[1].all_frames,true)});
+test("all six scenario rules are implemented",async()=>{const source=await readFile(new URL("extension/content.js",root),"utf8");for(const rule of["URL-TOKEN-001","FORM-ORIGIN-001","XSS-FLOW-001","FRAME-CONTEXT-001","CORS-ORIGIN-001","REDIRECT-DEST-001"])assert.match(source,new RegExp(rule))});
+test("on-demand site audit returns actionable fixes without storing secrets",async()=>{const source=await readFile(new URL("extension/content.js",root),"utf8");for(const rule of["CSP-HEADER-001","FRAME-POLICY-001","REFERRER-POLICY-001","NOSNIFF-HEADER-001","MIXED-CONTENT-001"])assert.match(source,new RegExp(rule));assert.match(source,/RUN_SECURITY_AUDIT/);assert.match(source,/No form values, tokens, page content, or full query strings were stored/);assert.doesNotMatch(source,/\.value\b/)});
+test("popup exposes audit, findings, privacy, and retest workflow",async()=>{const html=await readFile(new URL("extension/popup.html",root),"utf8");const script=await readFile(new URL("extension/popup.js",root),"utf8");assert.match(html,/Audit this page/);assert.match(html,/No page data uploaded/);assert.match(html,/Open findings/);assert.match(script,/RUN_SECURITY_AUDIT/);assert.match(script,/Audit again/)});
+test("lab actions use the extension readiness guard and mark sensitive form data",async()=>{const lab=await readFile(new URL("app/lab/page.tsx",root),"utf8");assert.match(lab,/if\s*\(extensionReady\)\s*return true/);assert.match(lab,/if\s*\(!guard\(event\)\)\s*return false/);assert.match(lab,/data-traceglass-sensitive/)});
+test("extension readiness and frame protection preserve server-rendered markup",async()=>{const source=await readFile(new URL("extension/content.js",root),"utf8");assert.match(source,/TRACEGLASS_PING/);assert.match(source,/TRACEGLASS_READY/);assert.match(source,/window\.addEventListener\("load"/);assert.doesNotMatch(source,/dataset\.traceglassExtension/);assert.doesNotMatch(source,/document\.documentElement\.innerHTML/)});
+test("page fetch monitoring only contains cross-origin token requests",async()=>{const source=await readFile(new URL("extension/page-monitor.js",root),"utf8");assert.match(source,/url\.origin !== location\.origin && key/)});
+test("package and extension release versions stay aligned",async()=>{const manifest=JSON.parse(await readFile(new URL("extension/manifest.json",root),"utf8"));const pkg=JSON.parse(await readFile(new URL("package.json",root),"utf8"));assert.equal(manifest.version,pkg.version)});
