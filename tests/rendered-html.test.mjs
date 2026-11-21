@@ -83,6 +83,18 @@ test("renders all controlled lab scenarios", async () => {
   assert.match(html, /Inspect API response/i);
 });
 
+test("renders a localhost-only vulnerable target with corrected mode", async () => {
+  const response = await render("/playground");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /CampusCart/);
+  assert.match(html, /CROSS-ORIGIN FORM/);
+  assert.match(html, /DOM XSS/);
+  assert.match(html, /OPEN REDIRECT/);
+  assert.match(html, /Apply safer implementation/);
+  assert.match(html, /Authorized localhost testing only/);
+});
+
 test("release setup pins local ports and ships a one-command launcher", async () => {
   const { readFile } = await import("node:fs/promises");
   const vite = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");

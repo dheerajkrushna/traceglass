@@ -162,7 +162,7 @@ export default function Lab() {
   return <main>
     <header className="topbar">
       <Link className="brand" href="/"><Image src="/traceglass-mark.png" width={28} height={28} alt=""/><b>TRACEGLASS</b></Link>
-      <nav><Link href="/">Security dashboard</Link><Link className="active" href="/lab">Test bench</Link></nav>
+      <nav><Link href="/">Security dashboard</Link><Link href="/playground">Vulnerable target</Link><Link className="active" href="/lab">Test bench</Link></nav>
       <div className={`recording ${checked && !extensionReady ? "offline" : ""}`}><span/>{extensionReady ? "Extension connected" : checked ? "Extension not connected" : "Checking extension"}</div>
     </header>
 

@@ -18,7 +18,7 @@ function renderAudit(audit) {
   const review = findings.filter((finding) => finding.severity === "medium").length;
   element("high").textContent = high;
   element("review").textContent = review;
-  element("checks").textContent = audit?.checks ?? 0;
+  element("score").textContent = typeof audit?.score === "number" ? `${audit.score}` : "--";
   element("count").textContent = String(findings.length).padStart(2, "0");
   element("duration").textContent = audit ? `${audit.durationMs} ms` : "--";
   element("state").textContent = audit?.status ?? "Ready";
@@ -69,7 +69,7 @@ element("scan").addEventListener("click", () => {
 });
 
 element("open").addEventListener("click", () => chrome.tabs.create({ url: "http://localhost:3000/#audit" }));
-element("lab").addEventListener("click", () => chrome.tabs.create({ url: "http://localhost:3000/lab" }));
+element("lab").addEventListener("click", () => chrome.tabs.create({ url: "http://localhost:3000/playground" }));
 element("clear").addEventListener("click", () => {
   chrome.runtime.sendMessage({ type: "CLEAR_AUDITS" }, () => renderAudit(null));
 });

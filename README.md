@@ -11,6 +11,7 @@ On a localhost or `127.0.0.1` website that the user owns, **Audit this page** pe
 - sensitive tokens exposed in the current URL;
 - login or payment forms submitting to another origin;
 - links that accept an untrusted redirect destination;
+- potential unsafe DOM HTML injection sinks;
 - insecure resources loaded by an HTTPS page;
 - a missing Content Security Policy;
 - missing clickjacking protection;
@@ -37,6 +38,8 @@ Install Node.js 22 or newer and run `npm.cmd install` once from this folder.
 6. Open the findings dashboard, apply a recommended fix, refresh the website, and choose **Audit again**.
 
 The dashboard is available at `http://localhost:3000`. The safe product test bench is at `http://localhost:3000/lab`.
+
+The deliberately vulnerable target is available at `http://localhost:3000/playground`. It behaves like a small AI-generated student storefront and includes four controlled flaws: cross-origin checkout submission, token exposure, a harmless DOM-XSS probe, and an open redirect. Run an audit in vulnerable mode, try the synthetic exploits, switch to the corrected implementation, and audit again to compare the security score.
 
 If PowerShell blocks `npm.ps1`, use:
 

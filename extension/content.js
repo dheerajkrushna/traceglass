@@ -111,6 +111,29 @@ async function runSecurityAudit() {
     ));
   }
 
+  const tokenizedLinks = [...document.querySelectorAll("a[href]")].flatMap((anchor) => {
+    try {
+      const url = new URL(anchor.href, location.href);
+      const key = protectedKeys.find((name) => url.searchParams.has(name));
+      return key ? [{ key, destination: `${url.origin}${url.pathname}` }] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (tokenizedLinks.length) {
+    findings.push(auditFinding(
+      "URL-TOKEN-001",
+      "Sensitive value is embedded in a page link",
+      "high",
+      "Data exposure",
+      "A user who follows or shares the link may copy the token into browser history, logs, analytics, screenshots, or referrer data.",
+      `${tokenizedLinks.length} tokenized link(s) found; ${tokenizedLinks[0].key} was redacted`,
+      "Remove credentials from links. Use a short-lived server-side route identifier, an Authorization header, or a Secure, HttpOnly session cookie.",
+      "Authorization: Bearer <token>",
+      ["OWASP A02:2025", "CWE-598"],
+    ));
+  }
+
   const riskyForms = [...document.forms].flatMap((form) => {
     const destination = new URL(form.action || location.href, location.href);
     const sensitive = form.querySelector(
@@ -150,6 +173,24 @@ async function runSecurityAudit() {
       "Use server-side route identifiers or allowlist exact destinations. Never redirect directly to an unvalidated URL parameter.",
       "const routes = { dashboard: '/dashboard' };",
       ["OWASP A01:2025", "CWE-601"],
+    ));
+  }
+
+  const markedSinks = document.querySelectorAll("[data-traceglass-unsafe-html]").length;
+  const inlineSinkScripts = [...document.querySelectorAll("script:not([src]):not([type='application/json'])")]
+    .filter((script) => /\.innerHTML\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(|\beval\s*\(/.test(script.textContent || ""))
+    .length;
+  if (markedSinks || inlineSinkScripts) {
+    findings.push(auditFinding(
+      "DOM-XSS-HEURISTIC-001",
+      "Potential unsafe HTML injection sink found",
+      "high",
+      "Client-side injection",
+      "Writing untrusted text as HTML can allow browser script execution. This is a heuristic finding and should be confirmed against the relevant source code.",
+      `${markedSinks + inlineSinkScripts} potential DOM HTML sink(s) found; page content was not stored`,
+      "Render untrusted values as text. If HTML is genuinely required, sanitize it with a maintained allowlist-based sanitizer before insertion.",
+      "element.textContent = untrustedValue",
+      ["OWASP A05:2025", "CWE-79"],
     ));
   }
 
@@ -256,6 +297,8 @@ async function runSecurityAudit() {
 
   const high = findings.filter((finding) => finding.severity === "high").length;
   const medium = findings.filter((finding) => finding.severity === "medium").length;
+  const low = findings.filter((finding) => finding.severity === "low").length;
+  const score = Math.max(0, 100 - (high * 22) - (medium * 10) - (low * 3));
   const audit = {
     id: crypto.randomUUID(),
     schema: "traceglass.audit.v1",
@@ -264,7 +307,8 @@ async function runSecurityAudit() {
     origin: pageUrl.origin,
     createdAt: Date.now(),
     durationMs: Math.max(1, Math.round(performance.now() - startedAt)),
-    checks: 8,
+    checks: 9,
+    score,
     status: high ? "Action required" : medium ? "Review" : findings.length ? "Minor fixes" : "No findings",
     findings,
     privacy: "No form values, tokens, page content, or full query strings were stored.",

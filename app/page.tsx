@@ -49,6 +49,7 @@ type SiteAudit = {
   createdAt: number;
   durationMs: number;
   checks: number;
+  score?: number;
   status: string;
   findings: AuditFinding[];
   privacy: string;
@@ -183,7 +184,7 @@ export default function Home() {
   return <main>
     <header className="topbar">
       <Link className="brand" href="/"><Image src="/traceglass-mark.png" width={28} height={28} alt=""/><b>TRACEGLASS</b></Link>
-      <nav><a className="active" href="#audit">Site audit</a><a href="#live">Live protection</a><Link href="/lab">Test bench</Link></nav>
+      <nav><a className="active" href="#audit">Site audit</a><a href="#live">Live protection</a><Link href="/playground">Test target</Link><Link href="/lab">Test bench</Link></nav>
       <div className={`recording ${connectionChecked && !connected ? "offline" : ""}`}><span/>{connected ? "Extension connected" : connectionChecked ? "Extension not connected" : "Checking extension"}</div>
     </header>
 
@@ -195,7 +196,7 @@ export default function Home() {
     </section>
 
     <section className="audit-metrics">
-      <div><span>Checks completed</span><strong>{audit?.checks ?? 0}</strong></div>
+      <div><span>Security level</span><strong>{typeof audit?.score === "number" ? `${audit.score}/100` : "Run again"}</strong></div>
       <div><span>High risk</span><strong className={auditMetrics.high ? "metric-danger" : ""}>{auditMetrics.high}</strong></div>
       <div><span>Needs review</span><strong>{auditMetrics.medium}</strong></div>
       <div><span>Audit time</span><strong>{audit ? `${audit.durationMs} ms` : "--"}</strong></div>
@@ -213,7 +214,7 @@ export default function Home() {
       </section> : <section className="audit-pass"><Image src="/traceglass-mark.png" width={56} height={56} alt=""/><div><strong>No findings in this quick review</strong><p>Traceglass did not identify the browser-side risks it checks. This is not a guarantee that the entire application is secure.</p></div></section>}
     </>}
 
-    <section className="audit-actions"><button type="button" className="text-button" onClick={clearAudits} disabled={!audit}>Clear audits</button><div className="action-group"><Link className="secondary" href="/lab">Open test bench</Link><button type="button" className="primary" onClick={exportAudit} disabled={!audit}>Export audit JSON</button></div></section>
+    <section className="audit-actions"><button type="button" className="text-button" onClick={clearAudits} disabled={!audit}>Clear audits</button><div className="action-group"><Link className="secondary" href="/playground">Open vulnerable target</Link><Link className="secondary" href="/lab">Open test bench</Link><button type="button" className="primary" onClick={exportAudit} disabled={!audit}>Export audit JSON</button></div></section>
 
     {auditHistory.length > 1 && <section className="audit-history"><div className="section-label">Previous audits</div>{auditHistory.slice(1, 6).map((item) => <button key={item.id} type="button" onClick={() => { setAudit(item); setAuditSelected(0); document.getElementById("audit")?.scrollIntoView({ behavior: "smooth" }); }}><span>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><strong>{item.origin}</strong><small>{item.findings.length} findings</small><b>{item.status}</b></button>)}</section>}
 
