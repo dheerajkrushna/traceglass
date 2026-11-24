@@ -9,17 +9,17 @@
 <body>
   <header>
     <div class="identity"><img src="traceglass-mark.png" alt=""><strong>TRACEGLASS</strong></div>
-    <div class="live"><i></i>LOCAL-ONLY</div>
+    <div class="live"><i></i>ON-DEMAND</div>
   </header>
   <main>
     <section class="scope">
-      <p>WEBSITE SECURITY CHECK</p>
+      <p>PASSIVE WEBSITE SECURITY CHECK</p>
       <strong id="site">Finding this tab...</strong>
-      <small id="scope">Open a localhost website you own.</small>
+      <small id="scope">Use only on websites you own or may assess.</small>
     </section>
 
     <button class="scan" id="scan" disabled>
-      <span><b id="scan-label">Audit this page</b><small>Safe, non-destructive checks</small></span>
+      <span><b id="scan-label">Audit this page</b><small>No exploits, payloads, or permanent site access</small></span>
       <em>&rarr;</em>
     </button>
 
@@ -32,13 +32,14 @@
     <section class="metrics">
       <div><span>High risk</span><b id="high">0</b></div>
       <div><span>Review</span><b id="review">0</b></div>
+      <div><span>Low</span><b id="low">0</b></div>
       <div><span>Score</span><b id="score">--</b></div>
     </section>
 
-    <section class="privacy"><b>No page data uploaded.</b><span>Secrets and form values are never stored.</span></section>
+    <section class="privacy"><b>No page data uploaded.</b><span>Sanitized reports stay on this device. Credentials and form values are never stored.</span></section>
 
-    <button class="secondary" id="open">Open findings <span>&nearr;</span></button>
-    <div class="footer-actions"><button id="lab">Vulnerable target</button><button id="clear">Clear audits</button></div>
+    <button class="secondary" id="open" disabled>Open full report <span>&nearr;</span></button>
+    <div class="footer-actions"><button id="dashboard">Web dashboard</button><button id="lab">Practice target</button><button id="clear">Clear audits</button></div>
   </main>
   <script src="popup.js"></script>
 </body>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Traceglass Security Report</title>
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="traceglass-mark.png" alt=""><strong>TRACEGLASS</strong><span>SECURE REPORT</span></div>
+    <div class="local"><i></i> STORED ON THIS DEVICE</div>
+  </header>
+  <main>
+    <section class="empty" id="empty" hidden>
+      <p>NO REPORT SELECTED</p>
+      <h1>Run an audit from the extension.</h1>
+      <span>Open a website you own or are authorized to assess, select Traceglass, and choose “Audit this page.”</span>
+    </section>
+
+    <div id="report" hidden>
+      <section class="hero">
+        <div>
+          <p class="eyebrow" id="mode">PASSIVE BROWSER REVIEW</p>
+          <h1 id="title">Security report</h1>
+          <p class="url" id="url"></p>
+        </div>
+        <div class="score-card">
+          <span>BROWSER HARDENING SCORE</span>
+          <strong id="score">--</strong>
+          <b id="grade">NOT RATED</b>
+          <small id="coverage"></small>
+        </div>
+      </section>
+
+      <section class="metrics" aria-label="Audit summary">
+        <div><span>High risk</span><strong class="high" id="high">0</strong></div>
+        <div><span>Needs review</span><strong id="medium">0</strong></div>
+        <div><span>Low risk</span><strong id="low">0</strong></div>
+        <div><span>Checks</span><strong id="checks">0</strong></div>
+        <div><span>Audited</span><strong id="audited">--</strong></div>
+      </section>
+
+      <section class="privacy" id="privacy"></section>
+
+      <section class="workspace" id="workspace">
+        <aside>
+          <div class="section-label" id="finding-count">FINDINGS</div>
+          <div id="finding-list"></div>
+        </aside>
+        <article class="detail" id="detail" aria-live="polite">
+          <div class="pass" id="pass" hidden>
+            <img src="traceglass-mark.png" alt="">
+            <h2>No findings in this passive review</h2>
+            <p>This reduces obvious browser-side risk, but it does not prove that backend authorization, APIs, dependencies, databases, or business logic are secure.</p>
+          </div>
+          <div id="finding-detail" hidden>
+            <div class="detail-head"><span id="category"></span><div><b id="confidence"></b><b id="severity"></b></div></div>
+            <h2 id="finding-title" tabindex="-1"></h2>
+            <p class="summary" id="summary"></p>
+            <section class="explain danger"><span>HOW AN ATTACKER COULD USE THIS</span><p id="attack"></p></section>
+            <section class="explain"><span>WHAT COULD HAPPEN</span><p id="impact"></p></section>
+            <section class="evidence"><span>WHAT TRACEGLASS OBSERVED</span><p id="evidence"></p></section>
+            <section class="fix"><span>HOW TO SECURE IT</span><p id="fix"></p><pre><code id="code"></code></pre><button type="button" id="copy">Copy fix example</button></section>
+            <section class="verify"><span>VERIFY THE FIX</span><p id="verification"></p></section>
+            <div class="mapping" id="mapping"></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="limitations"><div><p class="section-label">WHAT THIS REVIEW DOES NOT TEST</p><ul id="limitations"></ul></div><div class="next"><span>NEXT STEP</span><strong>Fix → reload → audit again</strong><p>The finding should disappear only after the safer implementation reaches the browser.</p></div></section>
+
+      <footer><button type="button" class="text" id="clear">Clear saved audits</button><div><button type="button" class="secondary" id="export">Export sanitized JSON</button><button type="button" class="primary" id="dashboard">Open web dashboard</button></div></footer>
+    </div>
+  </main>
+  <script src="report.js"></script>
+</body>
+</html>

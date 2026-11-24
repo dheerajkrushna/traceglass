@@ -2,12 +2,17 @@ import http from "node:http";
 
 const port = Number(process.env.TRACEGLASS_RECEIVER_PORT || 4000);
 const events = [];
+const recentRequests = [];
+const maxEvents = 100;
 const allowedOrigins = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
 
 const json = (response, status, data, headers = {}) => {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
     ...headers,
   });
   response.end(JSON.stringify(data));
@@ -20,13 +25,32 @@ const corsHeaders = (request) => {
     : {};
 };
 
+const requestOrigin = (request) => {
+  if (request.headers.origin) return request.headers.origin;
+  try {
+    return request.headers.referer ? new URL(request.headers.referer).origin : "";
+  } catch {
+    return "";
+  }
+};
+
+const isAllowedRequest = (request) => allowedOrigins.has(requestOrigin(request));
+
+const rateLimited = () => {
+  const now = Date.now();
+  while (recentRequests.length && recentRequests[0] < now - 60_000) recentRequests.shift();
+  if (recentRequests.length >= 120) return true;
+  recentRequests.push(now);
+  return false;
+};
+
 const readBody = (request) => new Promise((resolve, reject) => {
   let body = "";
   let tooLarge = false;
   request.on("data", (chunk) => {
     if (tooLarge) return;
     body += chunk;
-    if (body.length > 10_000) {
+    if (Buffer.byteLength(body, "utf8") > 10_000) {
       body = "";
       tooLarge = true;
     }
@@ -57,9 +81,11 @@ const server = http.createServer(async (request, response) => {
     return json(response, 200, { status: "ok", scope: "localhost", events: events.length }, cors);
   }
   if (url.pathname === "/events" && request.method === "GET") {
+    if (!isAllowedRequest(request)) return json(response, 403, { error: "origin not allowed" });
     return json(response, 200, { events }, cors);
   }
   if (url.pathname === "/events" && request.method === "DELETE") {
+    if (!isAllowedRequest(request)) return json(response, 403, { error: "origin not allowed" });
     events.length = 0;
     return json(response, 200, { cleared: true }, cors);
   }
@@ -75,17 +101,25 @@ const server = http.createServer(async (request, response) => {
     );
   }
   if (url.pathname === "/collect" && ["GET", "POST"].includes(request.method)) {
+    if (!isAllowedRequest(request)) return json(response, 403, { error: "origin not allowed" });
+    if (rateLimited()) return json(response, 429, { error: "rate limit exceeded" }, cors);
     try {
       const body = request.method === "POST" ? await readBody(request) : "";
+      const contentType = request.headers["content-type"] || "";
+      const bodyFields = contentType.includes("application/x-www-form-urlencoded")
+        ? [...new URLSearchParams(body).keys()].slice(0, 20)
+        : [];
       const entry = {
         id: crypto.randomUUID(),
         receivedAt: new Date().toISOString(),
         method: request.method,
         path: url.pathname,
-        query: Object.fromEntries(url.searchParams),
-        body,
+        queryFields: [...url.searchParams.keys()].slice(0, 20),
+        bodyFields,
+        bodyBytes: Buffer.byteLength(body, "utf8"),
       };
       events.push(entry);
+      if (events.length > maxEvents) events.splice(0, events.length - maxEvents);
       return json(response, 200, { received: true, id: entry.id }, cors);
     } catch (error) {
       const tooLarge = error instanceof Error && error.message === "body too large";

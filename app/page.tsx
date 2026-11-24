@@ -31,12 +31,16 @@ type AuditFinding = {
   id: string;
   rule: string;
   title: string;
-  severity: "high" | "medium" | "low";
+  severity: "high" | "medium" | "low" | "info";
+  confidence?: "confirmed" | "review";
   category: string;
   summary: string;
+  attack?: string;
+  impact?: string;
   evidence: string;
   fix: string;
   code: string;
+  verification?: string;
   mapping: string[];
 };
 
@@ -49,10 +53,15 @@ type SiteAudit = {
   createdAt: number;
   durationMs: number;
   checks: number;
-  score?: number;
+  score?: number | null;
+  grade?: string | null;
+  mode?: string;
   status: string;
+  summary?: { high: number; medium: number; low: number; info: number };
+  coverage?: { status: string; percent?: number; headersInspected?: boolean; passive?: boolean };
   findings: AuditFinding[];
   privacy: string;
+  limitations?: string[];
 };
 
 const demoEvents: EventItem[] = [
@@ -85,10 +94,11 @@ export default function Home() {
   const [caseSelected, setCaseSelected] = useState(0);
   const [connected, setConnected] = useState(false);
   const [connectionChecked, setConnectionChecked] = useState(false);
+  const [copiedRule, setCopiedRule] = useState("");
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
-      if (event.source !== window || event.data?.source !== "traceglass-extension") return;
+      if (event.source !== window || event.origin !== window.location.origin || event.data?.source !== "traceglass-extension") return;
       setConnected(true);
       setConnectionChecked(true);
       if (event.data.type === "TRACEGLASS_AUDIT") {
@@ -103,7 +113,7 @@ export default function Home() {
       }
       if (event.data.type === "TRACEGLASS_HISTORY") setHistory(event.data.history ?? []);
     };
-    const send = (type: string) => window.postMessage({ source: "traceglass-dashboard", type }, "*");
+    const send = (type: string) => window.postMessage({ source: "traceglass-dashboard", type }, window.location.origin);
     const ping = () => send("TRACEGLASS_PING");
     window.addEventListener("message", listener);
     ping();
@@ -125,7 +135,15 @@ export default function Home() {
     high: audit?.findings.filter((finding) => finding.severity === "high").length ?? 0,
     medium: audit?.findings.filter((finding) => finding.severity === "medium").length ?? 0,
     low: audit?.findings.filter((finding) => finding.severity === "low").length ?? 0,
+    info: audit?.findings.filter((finding) => finding.severity === "info").length ?? 0,
   }), [audit]);
+
+  const previousAudit = useMemo(() => auditHistory.find((item) =>
+    item.id !== audit?.id && item.origin === audit?.origin && typeof item.score === "number"
+  ), [audit, auditHistory]);
+  const scoreChange = typeof audit?.score === "number" && typeof previousAudit?.score === "number"
+    ? audit.score - previousAudit.score
+    : null;
 
   const activeEvent = events[caseSelected] ?? events.at(-1);
   const scenario = events[0]?.scenario ?? "No active event";
@@ -167,66 +185,85 @@ export default function Home() {
     setAudit(null);
     setAuditHistory([]);
     setAuditSelected(0);
-    window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_CLEAR_AUDITS" }, "*");
+    window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_CLEAR_AUDITS" }, window.location.origin);
   };
 
   const clearCase = () => {
     setEvents([]);
     setCaseSelected(0);
-    window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_CLEAR_EVENTS" }, "*");
+    window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_CLEAR_EVENTS" }, window.location.origin);
   };
 
   const restoreCase = (id: string) => {
-    window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_RESTORE_CASE", id }, "*");
+    window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_RESTORE_CASE", id }, window.location.origin);
     document.getElementById("live")?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const selectFinding = (index: number) => {
+    setAuditSelected(index);
+    window.requestAnimationFrame(() => document.getElementById("active-finding-title")?.focus({ preventScroll: true }));
+  };
+
+  const copyFix = async () => {
+    if (!activeFinding) return;
+    const text = `${activeFinding.fix}\n\n${activeFinding.code}\n\nVerify: ${activeFinding.verification ?? "Reload the safer implementation and audit again."}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRule(activeFinding.rule);
+      window.setTimeout(() => setCopiedRule(""), 1800);
+    } catch {
+      setCopiedRule("");
+    }
   };
 
   return <main>
     <header className="topbar">
       <Link className="brand" href="/"><Image src="/traceglass-mark.png" width={28} height={28} alt=""/><b>TRACEGLASS</b></Link>
-      <nav><a className="active" href="#audit">Site audit</a><a href="#live">Live protection</a><Link href="/playground">Test target</Link><Link href="/lab">Test bench</Link></nav>
-      <div className={`recording ${connectionChecked && !connected ? "offline" : ""}`}><span/>{connected ? "Extension connected" : connectionChecked ? "Extension not connected" : "Checking extension"}</div>
+      <nav aria-label="Primary navigation"><a className="active" href="#audit">Site audit</a><a href="#live">Local test guard</a><Link href="/playground">Practice target</Link><Link href="/lab">Test bench</Link><Link href="/privacy">Privacy</Link></nav>
+      <div role="status" aria-live="polite" className={`recording ${connectionChecked && !connected ? "offline" : ""}`}><span/>{connected ? "Extension connected" : connectionChecked ? "Extension not connected" : "Checking extension"}</div>
     </header>
 
-    {connectionChecked && !connected && <section className="extension-warning"><strong>Connect the extension</strong><p>Reload Traceglass from chrome://extensions, then refresh this page. The dashboard never scans without the extension.</p></section>}
+    {connectionChecked && !connected && <section className="extension-warning"><strong>Open your secure report</strong><p>Choose <b>Open full report</b> in the extension. The web dashboard connects on the official hosted Traceglass site; target websites cannot read extension history.</p></section>}
 
     <section className="audit-head" id="audit">
-      <div><p className="eyebrow">LOCAL WEBSITE SECURITY / STUDENT BUILD MODE</p><h1>Secure the site you&apos;re building.</h1><p className="audit-subtitle">AI can generate a working website without proving it is secure. Open your localhost project and run Traceglass for evidence, a practical fix, and a clean retest path—not a generic success message.</p></div>
+      <div><p className="eyebrow">PERMISSION-ON-CLICK WEBSITE REVIEW / STUDENT BUILD MODE</p><h1>Secure the site you&apos;re building.</h1><p className="audit-subtitle">Run a passive review on a website you own or may assess. Traceglass shows what it found, how an attacker could abuse it, what could happen, how to fix it, and exactly how to verify the change.</p></div>
       <div className={`audit-outcome ${audit?.status === "Action required" ? "danger" : ""}`}><span>Latest review</span>{audit?.status ?? "Not run"}</div>
     </section>
 
     <section className="audit-metrics">
-      <div><span>Security level</span><strong>{typeof audit?.score === "number" ? `${audit.score}/100` : "Run again"}</strong></div>
+      <div><span>Browser preflight</span><strong>{typeof audit?.score === "number" ? `${audit.score}/100${audit.grade ? ` · ${audit.grade}` : ""}` : audit ? "Not rated" : "Not tested"}</strong></div>
       <div><span>High risk</span><strong className={auditMetrics.high ? "metric-danger" : ""}>{auditMetrics.high}</strong></div>
       <div><span>Needs review</span><strong>{auditMetrics.medium}</strong></div>
-      <div><span>Audit time</span><strong>{audit ? `${audit.durationMs} ms` : "--"}</strong></div>
+      <div><span>Low risk</span><strong>{auditMetrics.low}</strong></div>
+      <div><span>Coverage</span><strong>{audit?.coverage?.status ?? "--"}</strong></div>
     </section>
 
     {!audit ? <section className="audit-empty">
-      <div><span>01</span><b>Open your project</b><p>Use a localhost or 127.0.0.1 development page that you own.</p></div>
+      <div><span>01</span><b>Open an authorized site</b><p>Use your localhost project or a deployed HTTP/HTTPS website you may assess.</p></div>
       <div><span>02</span><b>Run Traceglass</b><p>Select the extension and choose <em>Audit this page</em>.</p></div>
       <div><span>03</span><b>Fix and retest</b><p>Apply the recommended change, reload the page, and audit again.</p></div>
     </section> : <>
-      <section className="audit-context"><div><span>Audited page</span><strong>{audit.url}</strong></div><div><span>Privacy</span><p>{audit.privacy}</p></div></section>
+      <section className="audit-context"><div><span>Audited page</span><strong>{audit.url}</strong><small>{audit.mode ?? "Passive browser review"} · {new Date(audit.createdAt).toLocaleString()}</small></div><div><span>Privacy</span><p>{audit.privacy}</p></div><div><span>Comparison</span><p>{scoreChange === null ? "Run another audit after a fix to compare results." : scoreChange > 0 ? `Improved by ${scoreChange} points since the previous review.` : scoreChange < 0 ? `Dropped by ${Math.abs(scoreChange)} points since the previous review.` : "No score change since the previous review."}</p></div></section>
       {audit.findings.length ? <section className="audit-workspace">
-        <aside className="finding-list"><div className="section-label">Findings / {String(audit.findings.length).padStart(2, "0")}</div>{audit.findings.map((finding, index) => <button type="button" aria-pressed={auditSelected === index} className={auditSelected === index ? "finding active" : "finding"} key={finding.id} onClick={() => setAuditSelected(index)}><span>{String(index + 1).padStart(2, "0")}</span><span><strong>{finding.title}</strong><small>{finding.category}</small></span><b className={`severity ${finding.severity}`}>{finding.severity}</b></button>)}</aside>
-        <article className="finding-detail">{activeFinding && <><div className="inspection-top"><div className="section-label">Actionable finding</div><span className={`severity ${activeFinding.severity}`}>{activeFinding.severity}</span></div><h2>{activeFinding.title}</h2><p className="finding-summary">{activeFinding.summary}</p><div className="finding-block"><span>Evidence</span><p>{activeFinding.evidence}</p></div><div className="fix-block"><span>Recommended fix</span><p>{activeFinding.fix}</p><code>{activeFinding.code}</code></div><div className="mapping">{activeFinding.mapping.map((item) => <code key={item}>{item}</code>)}<code>{activeFinding.rule}</code></div></>}</article>
+        <aside className="finding-list"><div className="section-label">Findings / {String(audit.findings.length).padStart(2, "0")}</div>{audit.findings.map((finding, index) => <button type="button" aria-pressed={auditSelected === index} aria-controls="finding-detail" className={auditSelected === index ? "finding active" : "finding"} key={finding.id} onClick={() => selectFinding(index)}><span>{String(index + 1).padStart(2, "0")}</span><span><strong>{finding.title}</strong><small>{finding.category} · {finding.confidence === "review" ? "confirm manually" : "confirmed signal"}</small></span><b className={`severity ${finding.severity}`}>{finding.severity}</b></button>)}</aside>
+        <article className="finding-detail" id="finding-detail">{activeFinding && <><div className="inspection-top"><div className="section-label">Actionable finding / {activeFinding.rule}</div><div className="finding-badges"><span className="confidence">{activeFinding.confidence === "review" ? "Needs confirmation" : "Confirmed signal"}</span><span className={`severity ${activeFinding.severity}`}>{activeFinding.severity}</span></div></div><h2 id="active-finding-title" tabIndex={-1}>{activeFinding.title}</h2><p className="finding-summary">{activeFinding.summary}</p><div className="attack-block"><span>How an attacker could use this</span><p>{activeFinding.attack ?? "Review whether untrusted input or an external actor can reach this condition."}</p></div><div className="impact-block"><span>What could happen</span><p>{activeFinding.impact ?? "The practical impact depends on the affected data and feature."}</p></div><div className="finding-block"><span>What Traceglass observed</span><p>{activeFinding.evidence}</p></div><div className="fix-block"><span>How to secure it</span><p>{activeFinding.fix}</p><code>{activeFinding.code}</code><button type="button" onClick={copyFix}>{copiedRule === activeFinding.rule ? "Copied" : "Copy fix example"}</button></div><div className="verify-block"><span>Verify the fix</span><p>{activeFinding.verification ?? "Reload the safer implementation and audit again. This finding should disappear."}</p></div><div className="mapping">{activeFinding.mapping.map((item) => <code key={item}>{item}</code>)}<code>{activeFinding.rule}</code></div></>}</article>
       </section> : <section className="audit-pass"><Image src="/traceglass-mark.png" width={56} height={56} alt=""/><div><strong>No findings in this quick review</strong><p>Traceglass did not identify the browser-side risks it checks. This is not a guarantee that the entire application is secure.</p></div></section>}
+      <section className="audit-limitations"><div><div className="section-label">Scope and limitations</div><ul>{(audit.limitations ?? ["Passive browser-side review only; backend and business logic require separate testing."]).map((item) => <li key={item}>{item}</li>)}</ul></div><aside><span>Retest workflow</span><strong>Fix → reload → audit again</strong><p>A resolved finding should disappear only after the safer implementation reaches the browser.</p></aside></section>
     </>}
 
-    <section className="audit-actions"><button type="button" className="text-button" onClick={clearAudits} disabled={!audit}>Clear audits</button><div className="action-group"><Link className="secondary" href="/playground">Open vulnerable target</Link><Link className="secondary" href="/lab">Open test bench</Link><button type="button" className="primary" onClick={exportAudit} disabled={!audit}>Export audit JSON</button></div></section>
+    <section className="audit-actions"><button type="button" className="text-button" onClick={clearAudits} disabled={!audit}>Clear audits</button><div className="action-group"><Link className="secondary" href="/playground">Open practice target</Link><Link className="secondary" href="/lab">Open test bench</Link><button type="button" className="primary" onClick={exportAudit} disabled={!audit}>Export sanitized JSON</button></div></section>
 
     {auditHistory.length > 1 && <section className="audit-history"><div className="section-label">Previous audits</div>{auditHistory.slice(1, 6).map((item) => <button key={item.id} type="button" onClick={() => { setAudit(item); setAuditSelected(0); document.getElementById("audit")?.scrollIntoView({ behavior: "smooth" }); }}><span>{new Date(item.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><strong>{item.origin}</strong><small>{item.findings.length} findings</small><b>{item.status}</b></button>)}</section>}
 
     <section className="live-section" id="live">
-      <div className="live-intro"><p className="eyebrow">LIVE PROTECTION / {caseId}</p><h2>See what Traceglass stopped.</h2><p>The audit finds weaknesses before release. Live protection records risky browser actions while you test the application.</p></div>
+      <div className="live-intro"><p className="eyebrow">CONTROLLED LOCAL TEST GUARD / {caseId}</p><h2>See what the local guard stopped.</h2><p>Passive audit mode never exploits or changes the reviewed website. This separate guard runs only in the included localhost practice pages and records controlled synthetic actions.</p></div>
       <div className={`outcome ${status.toLowerCase()}`}><span>Latest outcome</span>{status}</div>
     </section>
     <section className="case-metrics"><div><span>Events</span><strong>{String(events.length).padStart(2, "0")}</strong></div><div><span>Confirmed rules</span><strong>{caseMetrics.rules}</strong></div><div><span>Responses</span><strong>{caseMetrics.responses}</strong></div><div><span>Pipeline latency</span><strong>{caseMetrics.latency} ms</strong></div></section>
     <section className="timeline">{["Action", "Signal", "Rule", "Response"].map((label, index) => <div className={events.length > index ? "step reached" : "step"} key={label}><span className="step-dot">{String(index + 1).padStart(2, "0")}</span><strong>{label}</strong></div>)}</section>
     <section className="workspace"><aside className="evidence-list"><div className="section-label">Evidence / {String(events.length).padStart(2, "0")}</div>{events.length === 0 ? <p className="empty">No live event recorded. Use the test bench to verify a protection rule.</p> : events.map((event, index) => <button type="button" aria-pressed={caseSelected === index} className={caseSelected === index ? "evidence active" : "evidence"} key={event.id} onClick={() => setCaseSelected(index)}><span>{String(index + 1).padStart(2, "0")}</span><span><strong>{event.title}</strong><small>{event.time}</small></span></button>)}</aside><article className="inspection"><div className="inspection-top"><div className="section-label">Event detail {activeEvent && `/ ${String(caseSelected + 1).padStart(2, "0")}`}</div>{activeEvent && <span className={activeEvent.severity === "high" ? "signal high" : "signal"}>{activeEvent.severity === "high" ? "Confirmed" : "Observed"}</span>}</div>{activeEvent ? <><h2>{activeEvent.title}</h2><p className="lead">{activeEvent.detail}</p><div className="fact-grid"><div><span>Rule</span><code>{activeEvent.rule}</code></div><div><span>Scope</span><code>local site</code></div><div><span>Confidence</span><strong>{activeEvent.severity === "high" ? "Confirmed" : "Observed"}</strong></div><div><span>Response</span><strong>{activeEvent.outcome}</strong></div></div><div className="reason"><span>Why it triggered</span><p>{activeEvent.reason}</p><div className="mapping">{activeEvent.mapping?.map((item) => <code key={item}>{item}</code>)}</div></div></> : <div className="blank-state"><Image src="/traceglass-mark.png" width={72} height={72} alt=""/><h2>Live guard ready</h2><p>Use the controlled test bench to create evidence without attacking a real system.</p></div>}</article></section>
 
-    {history.length > 0 && <section className="history"><div className="history-head"><div className="section-label">Recent protection events</div><button type="button" className="text-button" onClick={() => { setHistory([]); window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_CLEAR_HISTORY" }, "*"); }}>Clear history</button></div>{history.map((item, index) => <button type="button" className="history-row" key={item.id} onClick={() => restoreCase(item.id)}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item.scenario}</strong><small>{item.events.length} events · {new Date(item.closedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small><b>{item.outcome}</b></button>)}</section>}
+    {history.length > 0 && <section className="history"><div className="history-head"><div className="section-label">Recent protection events</div><button type="button" className="text-button" onClick={() => { setHistory([]); window.postMessage({ source: "traceglass-dashboard", type: "TRACEGLASS_CLEAR_HISTORY" }, window.location.origin); }}>Clear history</button></div>{history.map((item, index) => <button type="button" className="history-row" key={item.id} onClick={() => restoreCase(item.id)}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item.scenario}</strong><small>{item.events.length} events · {new Date(item.closedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small><b>{item.outcome}</b></button>)}</section>}
     <footer className="actions"><button type="button" className="text-button" onClick={clearCase}>Clear live case</button><div className="action-group">{!connected && <button type="button" className="secondary" onClick={() => { setEvents(demoEvents); setCaseSelected(3); }}>Load preview</button>}<Link className="secondary" href="/lab">Test protections</Link><button type="button" className="primary" onClick={exportCase} disabled={!events.length}>Export case</button></div></footer>
   </main>;
 }

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
 
-const xssPayload = '<img src="/missing-review.png" onerror="window.postMessage({source:\'campuscart-demo\',type:\'XSS_EXECUTED\'},\'*\');this.remove()">';
+const xssPayload = '<img src="/missing-review.png" onerror="window.postMessage({source:\'campuscart-demo\',type:\'XSS_EXECUTED\'},window.location.origin);this.remove()">';
 
 const subscribeToBrowser = () => () => {};
-const getLocalSnapshot = () => ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const getLocalSnapshot = () => ["http://localhost:3000", "http://127.0.0.1:3000"].includes(window.location.origin);
 const getReadySnapshot = () => true;
 const getServerSnapshot = () => false;
 
@@ -18,7 +18,7 @@ export default function Playground() {
 
   useEffect(() => {
     const listener = (event: MessageEvent) => {
-      if (event.source === window && event.data?.source === "campuscart-demo" && event.data.type === "XSS_EXECUTED") {
+      if (event.source === window && event.origin === window.location.origin && event.data?.source === "campuscart-demo" && event.data.type === "XSS_EXECUTED") {
         setXssRan(true);
       }
     };

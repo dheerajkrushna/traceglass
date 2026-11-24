@@ -64,6 +64,11 @@ async function render(path = "/") {
 test("renders the Traceglass investigation workspace", async () => {
   const response = await render();
   assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'self'/);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.match(response.headers.get("permissions-policy") ?? "", /camera=\(\)/);
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
   const html = await response.text();
   assert.match(html, /Traceglass/i);
   assert.match(html, /Secure the site you.*re building/i);
@@ -81,6 +86,22 @@ test("renders all controlled lab scenarios", async () => {
   assert.match(html, /Verify protections safely/i);
   assert.match(html, /CORS \/ POLICY REVIEW/i);
   assert.match(html, /Inspect API response/i);
+});
+
+test("allows only the dedicated frame target to be embedded by the same origin", async () => {
+  const response = await render("/frame-target");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'self'/);
+});
+
+test("renders the privacy and permission model", async () => {
+  const response = await render("/privacy");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Your website stays your website/i);
+  assert.match(html, /activeTab/);
+  assert.match(html, /never sent to an analytics or scanning service/i);
 });
 
 test("renders a localhost-only vulnerable target with corrected mode", async () => {
