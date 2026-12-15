@@ -77,6 +77,18 @@ const server = http.createServer(async (request, response) => {
     return response.end();
   }
 
+  // Make the receiver root useful when someone opens the port directly.
+  // The dashboard lives on port 3000; port 4000 is only the local event API.
+  if (url.pathname === "/" && request.method === "GET") {
+    return json(response, 200, {
+      status: "ok",
+      service: "traceglass-receiver",
+      dashboard: "http://localhost:3000/",
+      health: "http://localhost:4000/health",
+      message: "Open the dashboard on port 3000.",
+    });
+  }
+
   if (url.pathname === "/health" && request.method === "GET") {
     return json(response, 200, { status: "ok", scope: "localhost", events: events.length }, cors);
   }

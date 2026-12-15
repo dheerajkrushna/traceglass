@@ -60,8 +60,9 @@ test("privacy controls never retain token fragments or full query URLs", async (
 
 test("ordinary target pages cannot use the dashboard storage bridge", async () => {
   const source = await read("extension/content.js");
-  assert.match(source, /if \(!isHostedDashboard\(\)\) return;/);
-  assert.match(source, /TRACEGLASS_STORAGE_UPDATED.*!isHostedDashboard/s);
+  assert.match(source, /if \(!isDashboardPage\(\)\) return;/);
+  assert.match(source, /TRACEGLASS_STORAGE_UPDATED.*!isDashboardPage/s);
+  assert.match(source, /localTestOrigins\.has\(location\.origin\) && location\.pathname === "\/"/);
   assert.doesNotMatch(source, /meta\[name=["']traceglass-dashboard/);
 });
 

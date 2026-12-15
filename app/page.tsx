@@ -223,7 +223,7 @@ export default function Home() {
       <div role="status" aria-live="polite" className={`recording ${connectionChecked && !connected ? "offline" : ""}`}><span/>{connected ? "Extension connected" : connectionChecked ? "Extension not connected" : "Checking extension"}</div>
     </header>
 
-    {connectionChecked && !connected && <section className="extension-warning"><strong>Open your secure report</strong><p>Choose <b>Open full report</b> in the extension. The web dashboard connects on the official hosted Traceglass site; target websites cannot read extension history.</p></section>}
+    {connectionChecked && !connected && <section className="extension-warning"><strong>Extension not connected</strong><p>Open <code>chrome://extensions</code>, enable Developer mode, remove any older Traceglass copy, then choose <b>Load unpacked</b> and select <code>C:\Users\chakr\OneDrive\文档\ITA14\extension</code>. Click the extension&apos;s reload button, return to this tab, and refresh.</p></section>}
 
     <section className="audit-head" id="audit">
       <div><p className="eyebrow">PERMISSION-ON-CLICK WEBSITE REVIEW / STUDENT BUILD MODE</p><h1>Secure the site you&apos;re building.</h1><p className="audit-subtitle">Run a passive review on a website you own or may assess. Traceglass shows what it found, how an attacker could abuse it, what could happen, how to fix it, and exactly how to verify the change.</p></div>

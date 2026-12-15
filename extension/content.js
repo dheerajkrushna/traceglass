@@ -32,10 +32,13 @@ const context = (scenario, rule, reason, mapping, outcome = "Contained") => ({
 const hostedDashboardOrigin = "https://traceglass-student-security.simplebroth2.chatgpt.site";
 const localTestOrigins = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
 const isHostedDashboard = () => location.origin === hostedDashboardOrigin;
+const isDashboardPage = () => isHostedDashboard() || isLocalDashboard();
 const isLocalTestPage = () =>
   localTestOrigins.has(location.origin) &&
   ["/lab", "/playground", "/frame-target"].includes(location.pathname);
-const isTraceglassPage = () => isHostedDashboard() || isLocalTestPage();
+const isLocalDashboard = () =>
+  localTestOrigins.has(location.origin) && location.pathname === "/";
+const isTraceglassPage = () => isHostedDashboard() || isLocalDashboard() || isLocalTestPage();
 
 const findProtectedKey = (params) =>
   [...params.keys()].find((key) => protectedKeys.has(key.toLowerCase()));
@@ -264,7 +267,7 @@ window.addEventListener("message", (event) => {
     publish("TRACEGLASS_READY");
     return;
   }
-  if (!isHostedDashboard()) return;
+  if (!isDashboardPage()) return;
 
   const messageTypes = {
     TRACEGLASS_GET_EVENTS: "GET_EVENTS",
@@ -287,7 +290,7 @@ window.addEventListener("message", (event) => {
 });
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message.type !== "TRACEGLASS_STORAGE_UPDATED" || !isHostedDashboard()) return false;
+  if (message.type !== "TRACEGLASS_STORAGE_UPDATED" || !isDashboardPage()) return false;
   requestStoredState();
   return false;
 });

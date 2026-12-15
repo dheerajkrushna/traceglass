@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+/.node_modules-broken-*/
+/.workerd-repair/
 /.pnp
 .pnp.*
 .yarn/*
@@ -51,3 +53,4 @@ next-env.d.ts
 /.codex-finalizer/
 /.pptx-work/
 /ppt-output/
+/docs-dashboard.png

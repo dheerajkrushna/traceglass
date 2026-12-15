@@ -12,7 +12,7 @@
     "build": "vite build",
     "start": "node scripts/traceglass.mjs --production",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern .codex-finalizer"
+    "lint": "eslint app extension receiver scripts tests --ignore-pattern dist --ignore-pattern .next --ignore-pattern .codex-finalizer"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -20,7 +20,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.70.1",
+    "@cloudflare/vite-plugin": "^1.72.2",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
@@ -34,10 +34,16 @@
     "typescript": "5.9.3",
     "vinext": "1.4.6",
     "vite": "8.3.8",
-    "wrangler": "4.165.0"
+    "wrangler": "^4.173.1"
   },
   "overrides": {
     "fflate": "0.8.3"
   },
-  "type": "module"
+  "type": "module",
+  "allowScripts": {
+    "workerd@1.20261201.1": true,
+    "workerd@1.20261208.1": true,
+    "esbuild@0.28.2": true,
+    "unrs-resolver@1.11.1": true
+  }
 }

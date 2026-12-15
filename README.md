@@ -1,81 +1,159 @@
 # Traceglass
 
-Traceglass is a privacy-first browser security preflight for students and developers building websites with AI-assisted tools. It performs passive, non-destructive checks on the page the user explicitly chooses, explains how each weakness could be abused, shows the likely impact, recommends a practical fix, and provides a safe retest condition.
+### Security preflight for the websites students build
 
-The Chrome extension is the product. The web application provides the official dashboard and controlled localhost practice environments. Extension v1.3.0 also includes a secure extension-native report that works without giving the reviewed website access to saved results.
+Traceglass is a privacy-first Chrome extension and local dashboard that turns a security review into a practical fix-and-retest loop. It helps students and developers assess websites they own—especially AI-assisted builds—without requiring a full penetration-testing toolkit.
 
-## What Traceglass checks
+![Traceglass dashboard](docs/dashboard.png)
 
-After the user selects **Audit this page**, Traceglass reviews the active HTTP or HTTPS page for browser-visible risks such as:
+The product explains **what was found, how it could be abused, what the impact is, how to fix it, and how to verify the fix**. It is intentionally passive for real websites and uses synthetic, localhost-only scenarios for demonstrations.
 
-- credentials in page URLs, links, or credential-like route segments;
-- authentication-like keys in web storage or JavaScript-readable cookies;
-- sensitive forms using GET, insecure HTTP, or an unexpected origin;
-- redirect candidates that require server-side validation;
-- potential DOM injection sinks, clearly labelled as heuristic findings;
-- mixed content and third-party scripts without integrity pins;
-- unsandboxed third-party frames;
-- missing or weak Content Security Policy;
-- missing clickjacking, referrer, MIME-sniffing, Permissions Policy, and HSTS protections.
+## Why this project matters
 
-Every finding answers five questions:
+AI makes it easy to ship a website quickly. It does not guarantee that the result handles tokens, forms, browser policies, redirects, or third-party content safely. Traceglass makes those browser-visible risks understandable at the moment a developer can still fix them.
 
-1. What did Traceglass find?
-2. How could an attacker abuse it?
-3. What could happen?
-4. How should the developer secure it?
-5. How can the developer verify the fix?
+This project demonstrates:
 
-The browser hardening score is calculated once per unique rule. A separate coverage result shows whether response headers were successfully inspected. Findings marked **Needs confirmation** are leads for developer review, not proof of exploitation.
+- product thinking: a permission-on-click workflow instead of an always-on tracker;
+- applied web security: browser signals mapped to OWASP and CWE references;
+- privacy engineering: sanitized local history with no page-body, form-value, or credential storage;
+- safe security education: a vulnerable practice target and controlled synthetic event guard;
+- end-to-end delivery: Manifest V3 extension, React/Vite dashboard, local receiver, tests, and release packaging.
 
-## Permission and privacy model
+## Product workflow
 
-Traceglass does not request browsing-history permission or permanent access to every website. Chrome's `activeTab` permission provides temporary access only after the user opens the extension and explicitly starts an audit. The `scripting` permission injects the passive auditor into that one active tab. Persistent host access is limited to localhost practice pages and the exact official Traceglass dashboard origin.
+```mermaid
+flowchart LR
+    A[Open an authorized page] --> B[Click Audit this page]
+    B --> C[Passive browser checks]
+    C --> D[Sanitize findings]
+    D --> E[Score and explain]
+    E --> F[Apply the recommended fix]
+    F --> G[Reload and audit again]
+    G --> H[Compare the result]
+```
 
-Saved locally on the device:
+## Architecture
 
-- page title;
-- origin and path, without query strings or fragments and with credential-like route segments redacted;
-- sanitized findings, scores, and controlled test evidence.
+```mermaid
+flowchart TB
+    Tab[Active browser tab]
+    Content[content.js + auditor.js<br/>DOM, URL, forms, storage, cookies]
+    Worker[Manifest V3 service worker<br/>permissions, validation, storage]
+    Store[(chrome.storage.local)]
+    Dashboard[Traceglass dashboard<br/>localhost:3000]
+    Guard[Controlled test guard<br/>localhost:3000/lab]
+    Receiver[Local receiver API<br/>localhost:4000]
 
-Never stored or uploaded:
+    Tab --> Content
+    Content <--> Worker
+    Worker --> Store
+    Worker <--> Dashboard
+    Guard --> Receiver
+    Receiver --> Dashboard
+```
 
-- form values;
-- credential values or token fragments;
-- page body content;
-- full query strings;
-- exploit payload results from third-party systems.
+## What it checks
 
-The background worker validates and bounds audit data before storage. Ordinary target websites cannot read, restore, or erase extension history. The local receiver accepts requests only from the controlled Traceglass origin, stores field names and byte counts rather than values, rate-limits requests, and keeps at most 100 events.
+After the user explicitly chooses **Audit this page**, Traceglass performs non-destructive checks on the current HTTP/HTTPS page:
 
-## Install and run
+| Area | Examples |
+| --- | --- |
+| Secret exposure | Tokens in URLs, links, or credential-like paths |
+| Browser storage | Authentication-like values in web storage or JavaScript-readable cookies |
+| Forms | GET submissions, insecure HTTP, or unexpected cross-origin destinations |
+| Navigation | External redirect parameters that need server-side validation |
+| DOM safety | Clearly labelled heuristic indicators for unsafe HTML sinks |
+| Third-party content | Mixed content, missing script integrity, unsandboxed frames |
+| Response policy | CSP, frame protection, Referrer-Policy, MIME sniffing, Permissions-Policy, and HSTS |
 
-Install Node.js 22 or newer and run `npm.cmd install` once from this folder.
+Each finding includes severity, confidence, evidence, possible attacker abuse, impact, a concrete fix, and a verification condition. Heuristic findings are presented as leads for developer review—not proof of exploitation.
 
-1. Double-click `start-traceglass.cmd` to start the local practice website and receiver.
-2. Open `chrome://extensions` in Chrome.
-3. Turn on **Developer mode**, choose **Load unpacked**, and select the `extension` folder.
-4. Open a website you own or are authorized to assess.
-5. Select Traceglass and choose **Audit this page**.
-6. Choose **Open full report** for the private extension-native report.
-7. Apply a fix, reload the reviewed website, and choose **Audit again**.
+## Score and coverage
 
-If PowerShell blocks `npm.ps1`, use `npm.cmd` or the included launcher. After changing extension files, select **Reload** on `chrome://extensions` and refresh the reviewed page.
+The score begins at 100 and is reduced once per unique rule:
 
-## Practice safely
+- High: −22
+- Medium: −10
+- Low: −3
+- Informational: 0
 
-- `http://localhost:3000/playground` is CampusCart, a realistic student storefront with controlled token exposure, cross-origin form, DOM-XSS, and redirect flaws. Audit the vulnerable implementation, run only the synthetic controls, switch to the corrected implementation, and audit again.
-- `http://localhost:3000/lab` is the controlled local test guard. It verifies six browser-event rules using synthetic values and local destinations. The guard is restricted to the bundled app on port 3000 so it cannot alter an unrelated localhost project.
+Coverage is shown separately. A partial header response is not silently treated as a clean result; the report explains that the score is provisional until response headers can be inspected.
 
-The hosted copies of these routes are intentionally inert. Controlled actions run only on localhost.
+## Safe practice environments
 
-## Scope and limitations
+- `http://localhost:3000/playground` — CampusCart, a realistic student storefront with intentionally vulnerable and corrected modes. It demonstrates token exposure, cross-origin forms, DOM-XSS heuristics, and redirect validation using synthetic data.
+- `http://localhost:3000/lab` — a controlled local test guard that records synthetic browser events and responses without attacking an external system.
 
-Traceglass is a fast browser-side preflight, not a penetration test or a guarantee that a site is secure. It does not prove the security of server code, database authorization, APIs, dependency versions, cloud configuration, authentication design, or business logic. Use dedicated source, dependency, infrastructure, and authorized penetration testing alongside Traceglass before a high-risk production launch.
+The hosted copies of these routes are inert. The controlled actions run only on the bundled localhost pages.
 
-Use Traceglass only on websites you own or have explicit permission to assess. The product does not send exploit payloads, brute-force accounts, enumerate private resources, or attempt destructive actions.
+## Quick start on Windows
 
-## Release validation
+Requirements: Node.js `>=22.13.0`, Google Chrome, and a website you own or are authorized to assess.
+
+```powershell
+cd "<repo-folder>"
+npm.cmd install
+npm.cmd run build
+.\start-traceglass.cmd
+```
+
+Open **http://localhost:3000/**. Port `3000` is the dashboard; port `4000` is the local receiver API.
+
+Load the extension once:
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Choose **Load unpacked**.
+4. Select the repository's `extension` folder.
+5. Open an authorized page, click the Traceglass extension, and choose **Audit this page**.
+6. Use **Open full report**, fix a finding, reload the page, and audit again.
+
+If PowerShell blocks `npm.ps1`, use `npm.cmd` exactly as shown above. After changing extension files, press **Reload** on `chrome://extensions` and refresh the page being reviewed.
+
+## Three-minute demo
+
+```mermaid
+sequenceDiagram
+    participant Dev as Student developer
+    participant Ext as Traceglass extension
+    participant Site as Practice target
+    participant UI as Dashboard
+
+    Dev->>Site: Open vulnerable CampusCart mode
+    Dev->>Ext: Audit this page
+    Ext->>Site: Read passive browser-visible signals
+    Ext->>UI: Save sanitized findings locally
+    UI-->>Dev: Score, evidence, attacker story, fix
+    Dev->>Site: Switch to corrected mode and reload
+    Dev->>Ext: Audit this page again
+    UI-->>Dev: Compare improved result
+```
+
+## Privacy and security boundaries
+
+Traceglass uses Chrome's `activeTab` permission so the user grants access only when starting an audit. It stores locally:
+
+- page title, origin, and sanitized path;
+- sanitized findings, score, and coverage;
+- controlled localhost evidence.
+
+It does not store or upload form values, credential values, page-body content, full query strings, or third-party exploit results. The receiver records only synthetic event metadata, field names, and byte counts, accepts controlled origins, rate-limits requests, and retains at most 100 events.
+
+Use Traceglass only on systems you own or have explicit permission to assess. It is a browser-side preflight, not a complete penetration test: it does not prove the security of server code, APIs, databases, dependencies, cloud configuration, authentication, authorization, or business logic.
+
+## Repository map
+
+```text
+app/                  Dashboard, practice target, lab, privacy page
+extension/             Chrome Manifest V3 extension and auditor
+receiver/              Local synthetic event API
+tests/                 Render, receiver, history, and extension tests
+docs/dashboard.png     Product UI preview
+start-traceglass.cmd   Windows production launcher
+```
+
+## Validation
 
 ```powershell
 npm.cmd run lint
@@ -83,13 +161,16 @@ npm.cmd test
 npm.cmd audit --audit-level=high
 ```
 
-For a production-mode local run:
+`npm.cmd test` builds the production bundle before running the test suite. The project also includes a production launcher for a clean local demo.
 
-```powershell
-npm.cmd run build
-npm.cmd start
-```
+## Future direction
+
+- optional authenticated review flows with explicit consent;
+- dependency and source-code checks alongside browser checks;
+- CI/CD report generation for student projects;
+- team dashboards with privacy-preserving, sanitized evidence;
+- more OWASP-aligned checks and fix verification recipes.
 
 ## Security reporting
 
-If you find a security issue in Traceglass, do not include real credentials, personal data, or an exploit against a third-party website in the report. Provide the affected Traceglass version, the component, safe reproduction steps using synthetic data, expected behaviour, and observed behaviour to the project owner through the private project channel.
+Do not include real credentials, personal data, or attacks against third-party systems in a report. Include the Traceglass version, affected component, safe synthetic reproduction steps, expected behavior, and observed behavior through a private project channel.

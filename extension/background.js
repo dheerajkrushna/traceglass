@@ -4,6 +4,7 @@ const LATEST_AUDIT = "traceglass_latest_audit";
 const AUDIT_HISTORY = "traceglass_audit_history";
 const STORAGE_SCHEMA = "traceglass_storage_schema";
 const HOSTED_DASHBOARD_ORIGIN = "https://traceglass-student-security.simplebroth2.chatgpt.site";
+const LOCAL_DASHBOARD_ORIGINS = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
 const LOCAL_TEST_PATHS = new Set(["/lab", "/playground", "/frame-target"]);
 const LOCAL_TEST_ORIGINS = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
 
@@ -53,6 +54,13 @@ function isHostedDashboard(sender) {
   return url?.origin === HOSTED_DASHBOARD_ORIGIN && sender.frameId === 0;
 }
 
+function isDashboard(sender) {
+  const url = senderUrl(sender);
+  return isHostedDashboard(sender) || Boolean(
+    url && sender.frameId === 0 && LOCAL_DASHBOARD_ORIGINS.has(url.origin) && url.pathname === "/",
+  );
+}
+
 function isLocalTestSender(sender) {
   const url = senderUrl(sender);
   return Boolean(
@@ -63,7 +71,7 @@ function isLocalTestSender(sender) {
 }
 
 function canManageStoredState(sender) {
-  return isExtensionPage(sender) || isHostedDashboard(sender);
+  return isExtensionPage(sender) || isDashboard(sender);
 }
 
 function sanitizeFinding(input) {
@@ -212,7 +220,7 @@ function updateAuditBadge(audit, tabId) {
 }
 
 function notifyHostedDashboard() {
-  chrome.tabs.query({ url: `${HOSTED_DASHBOARD_ORIGIN}/*` }, (tabs) => {
+  chrome.tabs.query({ url: [`${HOSTED_DASHBOARD_ORIGIN}/*`, "http://localhost:3000/", "http://127.0.0.1:3000/"] }, (tabs) => {
     for (const tab of tabs) {
       if (tab.id) chrome.tabs.sendMessage(tab.id, { type: "TRACEGLASS_STORAGE_UPDATED" }, () => void chrome.runtime.lastError);
     }
